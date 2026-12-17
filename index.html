@@ -4,6 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Figure Creation Agent — conceptual figure builder</title>
+<meta name="claude:search" content="A chat tool for building conceptual research figures. The researcher talks an idea through with Thea, who helps think it over, and Drew, who draws it as shapes and arrows in the chat. Figures can be exported as SVG, PNG or PowerPoint. Also known as a diagram builder or figure maker.">
 <!-- pptxgenjs is loaded on demand from loadPptxLib() on first PPTX export,
      not here -- a script tag at page load either succeeds once or leaves
      PPTX export permanently broken for the rest of the session if that one
@@ -79,6 +80,9 @@
     margin:auto;
   }
   .screen-card.wide{ max-width:620px; }
+  /* TD-26: the consent card is as tall as its text, so there is no inner scroll box; the page scrolls instead */
+  #screen-consent .screen-card{ min-height:calc(100dvh - 48px); }
+  #screen-consent .consent-scroll{ max-height:none; overflow:visible; padding-right:0; }
   .screen-kicker{
     font-family:var(--font-mono); font-size:11px; letter-spacing:0.08em; text-transform:uppercase;
     color:var(--ink-faint); margin:0 0 6px;
@@ -235,6 +239,12 @@
   .voice-toggle svg{ width:13px; height:13px; flex:none; }
   .voice-toggle[aria-pressed="true"]{ background:var(--ink); color:var(--white); border-color:var(--ink); }
   .voice-toggle:disabled{ opacity:0.4; cursor:not-allowed; }
+  /* ---------- Save chat (TD-28) ---------- */
+  .header-actions{ display:flex; align-items:flex-start; gap:10px; }
+  .save-chat-stack{ display:flex; flex-direction:column; align-items:flex-end; gap:3px; }
+  .tbtn[hidden], .save-chat-status[hidden]{ display:none; }
+  .save-chat-status{ margin:0; font-size:10.5px; line-height:1.3; color:var(--ink-faint); max-width:220px; text-align:right; }
+  .save-chat-status.is-error{ color:var(--danger); }
   .mic-status{ font-size:10.5px; color:var(--ink-faint); padding:3px 2px 0; min-height:14px; margin:0; }
 
   /* ---------- Workspace: single chat ---------- */
@@ -243,6 +253,10 @@
     display:flex; align-items:center; justify-content:space-between; gap:14px;
     padding:9px 20px; background:var(--paper); border-bottom:1px solid var(--rule); flex:none;
   }
+  .home-link{ font-size:12.5px; color:var(--ink-soft); text-decoration:none; white-space:nowrap; }
+  .home-link:hover, .home-link:focus-visible{ color:var(--ink); text-decoration:underline; }
+  .home-foot{ margin:14px 0 0; text-align:left; }
+  .composer-footer .home-foot{ margin:0; padding:2px 20px 8px; }
   .app-header h1{ font-family:var(--font-display); font-size:18px; font-weight:600; margin:0; }
   .app-header h1 span{ color:var(--ink-faint); font-weight:400; font-style:italic; font-size:12.5px; margin-left:8px; }
 
@@ -264,6 +278,9 @@
   .bubble .persona-name{ display:block; font-family:var(--font-mono); font-size:10px; letter-spacing:0.05em; text-transform:uppercase; margin-bottom:3px; }
   .msg-row.assistant.thea .persona-name{ color:var(--thea); }
   .msg-row.assistant.drew .persona-name{ color:var(--drew); }
+  .bubble .msg-time{ display:block; margin-top:5px; font-family:var(--font-mono); font-size:10px; letter-spacing:0.03em; color:var(--ink-faint); }
+  .msg-row.user .bubble .msg-time{ color:rgba(255,255,255,0.65); text-align:right; }
+  .date-sep{ text-align:center; font-family:var(--font-mono); font-size:10.5px; letter-spacing:0.04em; color:var(--ink-faint); padding:2px 0; }
 
   .tool-note{ font-family:var(--font-mono); font-size:10.5px; color:var(--ink-faint); padding-left:38px; }
 
@@ -359,6 +376,7 @@
     <div class="screen-actions" style="justify-content:flex-end;">
       <button class="tbtn primary big" id="consentContinue" disabled>Continue</button>
     </div>
+    <p class="home-foot"><a class="home-link" href="https://gendairesearch.com" target="_blank" rel="noopener">&larr; Back to homepage</a></p>
   </div>
 </div>
 
@@ -464,18 +482,25 @@
     <div class="screen-actions" style="justify-content:flex-end;">
       <button class="tbtn primary" id="intakeContinue" type="button">Thea thinks</button>
     </div>
+    <p class="home-foot"><a class="home-link" href="https://gendairesearch.com" target="_blank" rel="noopener">&larr; Back to homepage</a></p>
   </div>
 </div>
 
 <div class="app-shell hidden" id="screen-workspace">
   <div class="app-header">
     <h1>Figure Creation Agent <span>a thinking and drawing partner for the development of conceptual figures</span></h1>
+    <div class="header-actions">
+    <div class="save-chat-stack">
+      <button class="tbtn" id="saveChatBtn" type="button" hidden title="Download this conversation, with its figures, as a web page file you can open in any browser">Save chat</button>
+      <p class="save-chat-status" id="saveChatStatus" role="status" hidden></p>
+    </div>
     <div class="voice-stack">
       <button class="voice-toggle" id="voiceToggle" aria-pressed="false" title="Toggle voice replies">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>
         <span id="voiceToggleLabel">Voice off</span>
       </button>
       <p class="voice-debug" id="voiceDebug" hidden></p>
+    </div>
     </div>
   </div>
 
@@ -509,6 +534,7 @@
         Drew draws
       </button>
     </div>
+    <p class="home-foot"><a class="home-link" href="https://gendairesearch.com" target="_blank" rel="noopener">&larr; Back to homepage</a></p>
   </div>
 </div>
 
@@ -2349,10 +2375,10 @@ var isSending = false;
 // sends one request per message. Builds up to the git tag last-artifact-build
 // reached Claude through the claude.ai artifact runtime instead (TD-24).
 
-function pushLog(entry){ chatLog.push(entry); renderChatFeed(); }
+function pushLog(entry){ if(!entry.ts) entry.ts = Date.now(); chatLog.push(entry); renderChatFeed(); }
 
 function pushAssistant(persona, text){
-  chatLog.push({ type:'assistant', persona:persona, text:text });
+  chatLog.push({ type:'assistant', persona:persona, text:text, ts:Date.now() });
   renderChatFeed();
   speak(text, persona);
 }
@@ -2641,6 +2667,165 @@ function buildDiagramCardEl(entry){
   return card;
 }
 
+// TD-27: every user and assistant message shows when it was sent, in the
+// viewer's own local time, with the full date on hover.
+function msgTimeEl(ts){
+  var d = new Date(ts);
+  var t = document.createElement('time');
+  t.className = 'msg-time';
+  try{
+    t.textContent = d.toLocaleTimeString([], { hour:'numeric', minute:'2-digit' });
+    t.title = d.toLocaleString();
+  } catch(e){
+    t.textContent = d.toTimeString().slice(0, 5);
+  }
+  t.setAttribute('datetime', d.toISOString());
+  return t;
+}
+
+// A quiet date line before the first entry of each calendar day (viewer's local
+// date): once at the top of the chat, and again if it runs past midnight.
+function dayKey(ts){ var d = new Date(ts); return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); }
+function dateSepEl(ts){
+  var d = new Date(ts);
+  var el = document.createElement('div');
+  el.className = 'date-sep';
+  try{
+    el.textContent = d.toLocaleDateString([], { weekday:'long', year:'numeric', month:'long', day:'numeric' });
+  } catch(e){
+    el.textContent = d.toDateString();
+  }
+  return el;
+}
+
+/* ============================================================
+   SAVE CHAT (TD-28)
+   Builds a web page file (.html) of what the reader sees in the chat, with
+   each figure drawn in place, and sends it through downloadFile(), the same path the figure exports use.
+   Built from chatLog only -- never from conv, the system prompts or any
+   request body -- so the file holds nothing the reader has not seen.
+   A reply that has not arrived yet is not in chatLog (only the typing
+   dots are on screen), so it is simply left out. Error notices are left
+   out too: they are about the connection, not the conversation.
+   ============================================================ */
+function transcriptTime(ts){
+  // Same local-time format the chat shows beside each message (TD-27).
+  try{ return new Date(ts).toLocaleTimeString([], { hour:'numeric', minute:'2-digit' }); }
+  catch(e){ return new Date(ts).toTimeString().slice(0, 5); }
+}
+function transcriptDate(ts){
+  try{ return new Date(ts).toLocaleDateString([], { weekday:'long', year:'numeric', month:'long', day:'numeric' }); }
+  catch(e){ return new Date(ts).toDateString(); }
+}
+function pad2(n){ return (n < 10 ? '0' : '') + n; }
+function localStamp(d){
+  return d.getFullYear() + '-' + pad2(d.getMonth()+1) + '-' + pad2(d.getDate());
+}
+
+function chatHasMessages(){
+  return chatLog.some(function(e){ return e.type==='user' || e.type==='assistant'; });
+}
+
+var saveChatStatusTimer = null;
+function setSaveChatStatus(message, isError){
+  var el = document.getElementById('saveChatStatus');
+  if(saveChatStatusTimer){ clearTimeout(saveChatStatusTimer); saveChatStatusTimer = null; }
+  el.textContent = message || '';
+  el.hidden = !message;
+  el.classList.toggle('is-error', !!isError);
+  if(message && !isError){
+    saveChatStatusTimer = setTimeout(function(){ el.hidden = true; }, 4000);
+  }
+}
+
+// Save chat: one .html file that shows the whole conversation with
+// every figure drawn in place, and also carries the same conversation as JSON
+// inside a <script type="application/json"> block. People read the page;
+// the JSON is what a later upload (TD-30) can read back, shapes and arrows
+// included, so figures stay editable. Content rules: only what the reader
+// sees; no errors, no prompts, no request bodies.
+var CHAT_FILE_FORMAT = 'figure-agent-chat';
+var CHAT_FILE_VERSION = 1;
+
+function escHtml(t){
+  return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function chatEntriesForFile(log){
+  var out = [];
+  log.forEach(function(e){
+    if(e.type==='user' || e.type==='assistant' || e.type==='tool'){
+      var o = { type:e.type, text:e.text, ts:e.ts || null };
+      if(e.type==='assistant') o.persona = e.persona;
+      out.push(o);
+    } else if(e.type==='diagram'){
+      out.push({ type:'diagram', ts:e.ts || null,
+                 shapes: JSON.parse(JSON.stringify(e.shapes || [])),
+                 arrows: JSON.parse(JSON.stringify(e.arrows || [])) });
+    }
+  });
+  return out;
+}
+
+function buildChatHTML(log, now){
+  var entries = chatEntriesForFile(log);
+  var body = [];
+  var lastDay = null;
+  entries.forEach(function(e){
+    if(e.ts){
+      var k = dayKey(e.ts);
+      if(k !== lastDay){ lastDay = k; body.push('<div class="day">' + escHtml(transcriptDate(e.ts)) + '</div>'); }
+    }
+    var time = e.ts ? '<time>' + escHtml(transcriptTime(e.ts)) + '</time>' : '';
+    if(e.type==='user'){
+      body.push('<div class="msg user"><div class="who">You</div><div class="txt">' + escHtml(e.text) + '</div>' + time + '</div>');
+    } else if(e.type==='assistant'){
+      var who = e.persona==='thea' ? 'Thea' : 'Drew';
+      body.push('<div class="msg ' + escHtml(e.persona) + '"><div class="who">' + who + '</div><div class="txt">' + escHtml(e.text) + '</div>' + time + '</div>');
+    } else if(e.type==='tool'){
+      body.push('<div class="note">' + escHtml(e.text) + time + '</div>');
+    } else if(e.type==='diagram'){
+      var svgText = '';
+      try{
+        svgText = new XMLSerializer().serializeToString(buildExportSVG(e.shapes, e.arrows).svg);
+      } catch(err){
+        svgText = '';
+      }
+      body.push('<figure class="fig">' + (svgText || '<p class="note">[Figure could not be drawn in this file.]</p>') + time + '</figure>');
+    }
+  });
+  var payload = JSON.stringify({
+    format: CHAT_FILE_FORMAT, version: CHAT_FILE_VERSION,
+    saved: now.toISOString(), entries: entries
+  }).replace(/</g,'\\u003c').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029');
+  var css = 'body{font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;background:#F7F5F0;color:#1C1B18;margin:0;padding:24px}' +
+    '.wrap{max-width:760px;margin:0 auto}h1{font:600 20px Georgia,serif;margin:0 0 4px}.saved{color:#5B584E;font-size:13px;margin:0 0 22px}' +
+    '.day{text-align:center;color:#95917F;font-size:12px;margin:22px 0 10px}' +
+    '.msg{border:1px solid #DAD5C7;background:#fff;border-radius:6px;padding:10px 13px;margin:10px 0;break-inside:avoid}' +
+    '.msg.user{background:#1C1B18;color:#fff;border-color:#1C1B18}.msg.thea{border-left:4px solid #B23368}.msg.drew{border-left:4px solid #2E6FA3}' +
+    '.who{font-weight:600;font-size:12px;letter-spacing:.04em;text-transform:uppercase;margin-bottom:3px;opacity:.8}' +
+    '.txt{white-space:pre-wrap;word-wrap:break-word}time{display:block;font-size:11px;opacity:.6;margin-top:5px}' +
+    '.note{color:#5B584E;font-size:12.5px;font-style:italic;margin:10px 0;white-space:pre-wrap}' +
+    '.fig{margin:14px 0;padding:10px;background:#fff;border:1px solid #DAD5C7;border-radius:6px;break-inside:avoid;overflow-x:auto}' +
+    '.fig svg{max-width:100%;height:auto}';
+  return '<!DOCTYPE html>\n<html lang="en"><head><meta charset="UTF-8">' +
+    '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+    '<title>Chat with Thea and Drew</title><style>' + css + '</style></head><body><div class="wrap">' +
+    '<h1>Figure Creation Agent — chat with Thea and Drew</h1>' +
+    '<p class="saved">Saved ' + escHtml(localStamp(now) + ' ' + pad2(now.getHours()) + ':' + pad2(now.getMinutes())) + '</p>' +
+    body.join('\n') +
+    '</div>\n<script type="application/json" id="' + CHAT_FILE_FORMAT + '">' + payload + '</scr' + 'ipt></body></html>';
+}
+
+function saveChat(){
+  if(!chatHasMessages()) return;
+  var now = new Date();
+  var html = buildChatHTML(chatLog, now);
+  downloadFile('thea-drew-chat-' + localStamp(now) + '.html', html, 'text/html;charset=utf-8', setSaveChatStatus);
+}
+document.getElementById('saveChatBtn').addEventListener('click', saveChat);
+
+
 function renderChatFeed(){
   var el = document.getElementById('chatFeedInner');
   el.innerHTML = '';
@@ -2650,7 +2835,12 @@ function renderChatFeed(){
     hint.textContent = 'Loading…';
     el.appendChild(hint);
   }
+  var lastDay = null;
   chatLog.forEach(function(e){
+    if(e.ts){
+      var k = dayKey(e.ts);
+      if(k !== lastDay){ lastDay = k; el.appendChild(dateSepEl(e.ts)); }
+    }
     if(e.type==='tool'){
       var t = document.createElement('div');
       t.className = 'tool-note';
@@ -2676,6 +2866,7 @@ function renderChatFeed(){
     var body = document.createElement('span');
     body.textContent = e.text;
     bubble.appendChild(body);
+    if(e.ts && e.type!=='error') bubble.appendChild(msgTimeEl(e.ts));
     row.appendChild(bubble);
     el.appendChild(row);
   });
@@ -2689,6 +2880,7 @@ function renderChatFeed(){
     trow.appendChild(tbubble);
     el.appendChild(trow);
   }
+  document.getElementById('saveChatBtn').hidden = !chatHasMessages();
   var feed = document.getElementById('chatFeed');
   feed.scrollTop = feed.scrollHeight;
 }
